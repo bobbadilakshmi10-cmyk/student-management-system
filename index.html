@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Student Management System</title>
+  <link rel="icon" href="https://png.pngtree.com/png-clipart/20190705/original/pngtree-vector-male-student-icon-png-image_4252845.jpg">
+  <link rel="stylesheet" href="student.css" />
+
+</head>
+
+<body>
+
+  <div class="container">
+
+    <div class="header">
+      <h1>Student Management System</h1>
+
+      <div class="stats">
+        <div class="card">
+          <h3>Total Students</h3>
+          <p id="totalStudents">0</p>
+        </div>
+
+        <div class="card">
+          <h3>Courses</h3>
+          <p id="totalCourses">0</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- FORM -->
+    <div class="form-container">
+      <form id="studentForm">
+
+        <div class="form-grid">
+
+          <input type="text" id="name" placeholder="Student Name" />
+
+          <input type="number" id="age" placeholder="Age" />
+
+          <input type="text" id="course" placeholder="Course" />
+
+          <select id="gender">
+            <option value="">Select Gender</option>
+            <option>Male</option>
+            <option>Female</option>
+          </select>
+
+          <button class="btn add-btn" type="submit">
+            Add Student
+          </button>
+
+        </div>
+
+        <p class="error" id="error"></p>
+        <p class="success" id="success"></p>
+
+      </form>
+    </div>
+
+    <!-- SEARCH -->
+    <div class="search-box">
+      <input
+        type="text"
+        id="searchInput"
+        placeholder="Search by name or course..."
+      />
+    </div>
+
+    <!-- TABLE -->
+    <table>
+
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Name</th>
+          <th>Age</th>
+          <th>Course</th>
+          <th>Gender</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+
+      <tbody id="studentTable"></tbody>
+
+    </table>
+
+    <div class="empty" id="emptyMessage">
+      No Students Available
+    </div>
+
+  </div>
+
+  <script>
+
+    // =========================
+    // STUDENT ARRAY
+    // =========================
+    let students = [];
+
+    let editId = null;
+
+    // =========================
+    // DOM ELEMENTS
+    // =========================
+    const form = document.getElementById("studentForm");
+    const studentTable = document.getElementById("studentTable");
+    const error = document.getElementById("error");
+    const success = document.getElementById("success");
+    const searchInput = document.getElementById("searchInput");
+    const emptyMessage = document.getElementById("emptyMessage");
+
+    const totalStudents = document.getElementById("totalStudents");
+    const totalCourses = document.getElementById("totalCourses");
+
+    // =========================
+    // FORM SUBMIT
+    // =========================
+    form.onsubmit = function(e) {
+
+      e.preventDefault();
+
+      const name = document.getElementById("name").value.trim();
+      const age = document.getElementById("age").value.trim();
+      const course = document.getElementById("course").value.trim();
+      const gender = document.getElementById("gender").value;
+
+      // REGEX
+      const nameRegex = /^[A-Za-z ]{3,30}$/;
+      const courseRegex = /^[A-Za-z ]{2,30}$/;
+
+      // VALIDATION
+      if (!nameRegex.test(name)) {
+        showError("Name must contain only letters (3-30 chars)");
+        return;
+      }
+
+      if (age < 5 || age > 60) {
+        showError("Age must be between 5 and 60");
+        return;
+      }
+
+      if (!courseRegex.test(course)) {
+        showError("Course must contain only letters");
+        return;
+      }
+
+      if (gender === "") {
+        showError("Please select gender");
+        return;
+      }
+
+      clearMessages();
+
+      // EDIT
+      if (editId) {
+
+        students = students.map(student => {
+
+          if (student.id === editId) {
+            return {
+              ...student,
+              name,
+              age,
+              course,
+              gender
+            };
+          }
+
+          return student;
+        });
+
+        showSuccess("Student Updated Successfully");
+
+        editId = null;
+
+      } else {
+
+        // NEW STUDENT
+        const student = {
+          id: Date.now(),
+          name,
+          age,
+          course,
+          gender
+        };
+
+        students.push(student);
+
+        showSuccess("Student Added Successfully");
+      }
+
+      renderStudents(students);
+
+      updateStats();
+
+      form.reset();
+    };
+
+    // =========================
+    // RENDER STUDENTS
+    // =========================
+    function renderStudents(studentData) {
+
+      if (studentData.length === 0) {
+        studentTable.innerHTML = "";
+        emptyMessage.style.display = "block";
+        return;
+      }
+
+      emptyMessage.style.display = "none";
+
+      studentTable.innerHTML = studentData.map((student, index) => {
+
+        return `
+          <tr>
+
+            <td>${index + 1}</td>
+
+            <td>${student.name}</td>
+
+            <td>${student.age}</td>
+
+            <td>${student.course}</td>
+
+            <td>${student.gender}</td>
+
+            <td>
+
+              <div class="action-btns">
+
+                <button
+                  class="btn edit-btn"
+                  onclick="editStudent(${student.id})">
+                  Edit
+                </button>
+
+                <button
+                  class="btn delete-btn"
+                  onclick="deleteStudent(${student.id})">
+                  Delete
+                </button>
+
+              </div>
+
+            </td>
+
+          </tr>
+        `;
+
+      }).join("");
+    }
+
+    // =========================
+    // DELETE
+    // =========================
+    function deleteStudent(id) {
+
+      const confirmDelete = confirm(
+        "Are you sure you want to delete?"
+      );
+
+      if (!confirmDelete) return;
+
+      students = students.filter(student => student.id !== id);
+
+      renderStudents(students);
+
+      updateStats();
+
+      showSuccess("Student Deleted");
+    }
+
+    // =========================
+    // EDIT
+    // =========================
+    function editStudent(id) {
+
+      const student = students.find(
+        student => student.id === id
+      );
+
+      document.getElementById("name").value = student.name;
+      document.getElementById("age").value = student.age;
+      document.getElementById("course").value = student.course;
+      document.getElementById("gender").value = student.gender;
+
+      editId = id;
+
+      window.scrollTo({
+        top: 0,
+        behavior: "smooth"
+      });
+    }
+
+    // =========================
+    // SEARCH
+    // =========================
+    searchInput.onkeyup = function() {
+
+      const value = searchInput.value.toLowerCase();
+
+      const filteredStudents = students.filter(student => {
+
+        return (
+          student.name.toLowerCase().includes(value) ||
+          student.course.toLowerCase().includes(value)
+        );
+      });
+
+      renderStudents(filteredStudents);
+    };
+
+    // =========================
+    // UPDATE STATS
+    // =========================
+    function updateStats() {
+
+      totalStudents.innerText = students.length;
+
+      const uniqueCourses = [
+        ...new Set(students.map(student => student.course))
+      ];
+
+      totalCourses.innerText = uniqueCourses.length;
+    }
+
+    // =========================
+    // ERROR MESSAGE
+    // =========================
+    function showError(message) {
+
+      error.innerText = message;
+      success.innerText = "";
+    }
+
+    // =========================
+    // SUCCESS MESSAGE
+    // =========================
+    function showSuccess(message) {
+
+      success.innerText = message;
+      error.innerText = "";
+    }
+
+    // =========================
+    // CLEAR MESSAGES
+    // =========================
+    function clearMessages() {
+
+      error.innerText = "";
+      success.innerText = "";
+    }
+
+  </script>
+
+</body>
+</html>
